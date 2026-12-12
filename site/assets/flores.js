@@ -15,11 +15,12 @@ export const suave = (v) => { const p = clamp(v, 0, 1); return p * p * (3 - 2 * 
 // Quanto do caminho até a tela cheia já passou (0 antes de FLORES_INICIO, 1 em FLORES_FIM).
 export const fracaoFlores = (n) => clamp((n - FLORES_INICIO) / (FLORES_FIM - FLORES_INICIO), 0, 1);
 
-// Quantos dos `total` lugares já têm flor com a fração `f`: sobe sem parar até todos em f = 1.
+// Quantos dos `total` lugares já têm flor com a fração `f`: sobe devagar e sempre no mesmo ritmo (linear), uma flor
+// nova a cada poucas horas, até todos os lugares em f = 1 (29/12 00h). Nada de salto no começo.
 export function quantasAtivas(total, f) {
   if (f <= 0) return 0;
   if (f >= 1) return total;
-  return clamp(Math.ceil(total * f ** 0.85), 1, total);
+  return clamp(Math.ceil(total * f - 1e-9), 1, total);
 }
 
 // Estado de uma flor na posição `u` (0..1) do seu ciclo. Cada ciclo: o caule sobe, as folhas brotam, a flor abre,
@@ -81,7 +82,7 @@ export function pontosDoCaule(fl, frac, sway = 0, passos = 10) {
   return { pts, ang: Math.atan2(b.x - a.x, -(b.y - a.y)) };
 }
 
-// Grama: lâminas na borda de baixo, as primeiras a brotar (a grama chega antes das flores).
+// Grama: lâminas na borda de baixo, brotam aos poucos ao longo dos dias (a grama chega um pouco antes das flores).
 export function planejarGrama(W, H, seed = 5) {
   const rnd = mulberry32(seed);
   const esc = clamp(Math.min(W, H) / 700, 0.6, 1.3);
@@ -89,7 +90,7 @@ export function planejarGrama(W, H, seed = 5) {
   return Array.from({ length: n }, (_, i) => ({
     x: ((i + rnd()) / n) * W * 1.04 - W * 0.02,
     h: (26 + rnd() ** 2 * 80) * esc, w: (5 + rnd() * 5) * esc, bend: (rnd() - 0.5) * 0.7,
-    thr: rnd() ** 1.4 * 0.55, fase: rnd() * 6.28, tom: Math.floor(rnd() * 3), entra: rnd(),
+    thr: rnd() * 0.85, fase: rnd() * 6.28, tom: Math.floor(rnd() * 3), entra: rnd(),
   }));
 }
 

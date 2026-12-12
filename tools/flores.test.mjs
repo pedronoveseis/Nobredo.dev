@@ -23,6 +23,12 @@ test("quantasAtivas: nenhuma com f = 0, todas em f = 1, ao menos uma assim que c
   for (let k = 0; k <= 200; k++) { const q = quantasAtivas(100, k / 200); assert.ok(q >= ant && q <= 100); ant = q; }
 });
 
+test("quantasAtivas: ritmo constante, sem salto (no máximo uma flor a mais por 1% do caminho, com 100 lugares) e metade no meio", () => {
+  assert.equal(quantasAtivas(100, 0.5), 50);
+  assert.ok(quantasAtivas(100, 0.04) <= 4); // no 1º dia, poucas
+  for (let k = 0; k < 100; k++) assert.ok(quantasAtivas(100, (k + 1) / 100) - quantasAtivas(100, k / 100) <= 1);
+});
+
 test("estadoDaFlor: caule sobe, abre, solta a pétala, murcha; tudo em 0..1", () => {
   const a = estadoDaFlor(0), b = estadoDaFlor(0.4), c = estadoDaFlor(0.7), d = estadoDaFlor(0.99);
   assert.deepEqual([a.caule, a.abertura, a.murcha], [0, 0, 0]);
@@ -61,10 +67,10 @@ test("pontosDoCaule: começa na raiz, termina na cabeça (balanço só mexe na p
   assert.equal(pontosDoCaule(fl, 0, 0).pts.length, 11);
 });
 
-test("planejarGrama: determinística, na largura da tela, e as lâminas brotam antes de metade do caminho", () => {
+test("planejarGrama: determinística, na largura da tela, e as lâminas brotam até 85% do caminho", () => {
   const g = planejarGrama(1000, 800, 5);
   assert.deepEqual(g, planejarGrama(1000, 800, 5));
-  assert.ok(g.length >= 40 && g.every((b) => b.x >= -30 && b.x <= 1030 && b.h > 0 && b.thr >= 0 && b.thr < 0.6));
+  assert.ok(g.length >= 40 && g.every((b) => b.x >= -30 && b.x <= 1030 && b.h > 0 && b.thr >= 0 && b.thr < 0.85));
 });
 
 test("cores: mistura, e a paleta é chapada (só cores hex, sem gradiente)", () => {
