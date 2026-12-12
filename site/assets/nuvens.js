@@ -1,5 +1,4 @@
-// Nuvens: cada uma é um aglomerado de círculos (como a referência "Rainy cloud") com uma palavra de ruído no
-// centro. Lógica pura (sem DOM), testada em tools/nuvens.test.mjs. Nada pessoal aqui: repositório público.
+// Nuvens: cada uma é um aglomerado de círculos (como a referência "Rainy cloud"), sem palavras. Lógica pura (sem DOM), testada em tools/nuvens.test.mjs. Nada pessoal aqui: repositório público.
 import { mulberry32 } from "./core.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -126,26 +125,6 @@ export function posicao(nv, t, tBob, bob = 1) {
   const cx = ((((nv.cx0 - nv.xmin + nv.vel * t) % nv.span) + nv.span) % nv.span) + nv.xmin;
   const cy = nv.cy + Math.sin((tBob / nv.periodoBob) * Math.PI * 2 + nv.faseBob) * nv.h * 0.1 * bob;
   return { cx, cy };
-}
-
-// Distribui as palavras de ruído entre as nuvens: a mais próxima, respeitando a capacidade (proporcional à área).
-// Devolve, por ponto, o índice da nuvem.
-export function atribuir(pontos, nuvens) {
-  const area = nuvens.map((nv) => nv.w * nv.h);
-  const soma = area.reduce((a, b) => a + b, 0);
-  const cap = area.map((a) => Math.ceil((pontos.length * a) / soma) + 1);
-  const uso = nuvens.map(() => 0);
-  return pontos.map((p) => {
-    let melhor = -1, dm = Infinity;
-    nuvens.forEach((nv, c) => {
-      if (uso[c] >= cap[c]) return;
-      const d = Math.hypot(p.x - nv.cx0, p.y - nv.cy);
-      if (d < dm) { dm = d; melhor = c; }
-    });
-    if (melhor < 0) melhor = 0;
-    uso[melhor]++;
-    return melhor;
-  });
 }
 
 // Desenha a nuvem em (cx, cy). `u` (0..1) é o quanto ela já estufou; `alfa` a opacidade geral.

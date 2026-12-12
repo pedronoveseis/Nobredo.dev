@@ -1,8 +1,7 @@
-import { ALVO, JUNTOS_DESDE, dprEfetivo, priorizarUnicas, fracao, curva, ordem, proximaPalavra, semAnagramas, embaralhar, encaixadas, partes, empacotar, linhasBloco } from "./core.js";
-import { RUIDO as TODO_RUIDO } from "./ruido.js";
-const RUIDO = semAnagramas(TODO_RUIDO); // sem anagramas: nada repete nem colide ao embaralhar
-import { PALETAS, ESCALA_NUVEM, misturar, planejarNuvens, atribuir, posicao, desenharNuvem, desenharSombra, desenharChuva } from "./nuvens.js";
+import { ALVO, JUNTOS_DESDE, dprEfetivo, priorizarUnicas, fracao, curva, ordem, embaralhar, encaixadas, partes, empacotar, linhasBloco } from "./core.js";
+import { PALETAS, ESCALA_NUVEM, misturar, planejarNuvens, posicao, desenharNuvem, desenharSombra, desenharChuva } from "./nuvens.js";
 import { fracaoSol, curvaDoSol, velocidadeGiro, planejarSol, faseDisco, posicaoDisco, anguloDaPalavra, letrasNoArco, angulo } from "./sol.js";
+import { VOCE_SAI, FLORES_FIM, fracaoFlores, quantasAtivas, estadoDaFlor, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
 import { ATUALIZAR_MS, neutro, nuvensParaCobertura, nuvensComChuva, fatorVento, lerSimulado, carregarTempo, buscarTempo, lerBruto, normalizarTempo, URL_TEMPO } from "./tempo.js";
 
 const SEED_PALAVRAS = 4;   // ordem das palavras ao longo da forma
@@ -17,11 +16,9 @@ const CHAVE = "nobredo-viu-transformacao";
 const VOO_MS = 2500;      // duração do deslocamento de cada palavra, do bloco ao lugar na forma
 const NEGRITO = 0.09;      // espessura (× fonte) do contorno que deixa "em negrito" a palavra única; a largura não muda
 const ALFA_ESTRELA = 0.22; // palavras que não cabem no disco do sol ficam vagando fracas ao redor
-const CHAVE_NUVENS = "nobredo-viu-nuvens";
-// Intro das nuvens (primeira visita), em ms: o ruído voa até as nuvens, elas estufam, a deriva começa.
-const VOO_RUIDO_MS = 1800, INTRO_PUFF_MS = 2500, INTRO_PUFF_DUR = 1500, INTRO_PALAVRA_MS = 3600, INTRO_DERIVA_MS = 5000, INTRO_MS = 6500;
-const LENTO = 1.5; // o intro das nuvens dura 50% mais: o relógio do intro corre a 1/LENTO (as constantes acima são em tempo "normal")
-// FIM_NUVENS: as nuvens saem antes de 21/11; o momento e o jeito serão definidos depois.
+const CHAVE_SAIDA = "nobredo-viu-saida";
+const SAIDA_MS = 5000;     // as palavras do VOCE se dissolvem nesse tempo (uma vez, na primeira visita depois de VOCE_SAI)
+const PUFF_MS = 1600, PUFF_ATRASO_MS = 120; // as nuvens estufam ao abrir o site, uma depois da outra
 
 // ?data=2026-11-10T12:00:00-03:00 simula outra data (o tempo segue correndo a partir dela).
 const simulada = Date.parse(new URLSearchParams(location.search).get("data") ?? "");
@@ -36,40 +33,41 @@ const agora = () => (Date.now() - T00) * ACELERAR + T00 + deslocamento;
 // depois de abrir); nas seguintes (marca no localStorage), ou se ele estiver bloqueado, já está pronto.
 const lerMarca = () => { try { return localStorage.getItem(CHAVE) === "1"; } catch { return true; } };
 const gravarMarca = () => { try { localStorage.setItem(CHAVE, "1"); } catch { /* sem armazenamento: ok */ } };
-const lerMarcaNuvens = () => { try { return localStorage.getItem(CHAVE_NUVENS) === "1"; } catch { return true; } };
-const gravarMarcaNuvens = () => { try { localStorage.setItem(CHAVE_NUVENS, "1"); } catch { /* ok */ } };
-if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_NUVENS); } catch { /* ok */ } }
+const lerMarcaSaida = () => { try { return localStorage.getItem(CHAVE_SAIDA) === "1"; } catch { return true; } };
+const gravarMarcaSaida = () => { try { localStorage.setItem(CHAVE_SAIDA, "1"); } catch { /* sem armazenamento: ok */ } };
+if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_SAIDA); } catch { /* ok */ } }
 const PRONTA = -Infinity;
 const reduzido = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const introNuvens = !reduzido && !lerMarcaNuvens(); // primeira visita: o ruído voa e forma as nuvens
-let marcadoNuvens = !introNuvens;
-let inicioTransf = agora() < ALVO ? ALVO : reduzido || lerMarca() ? PRONTA : agora() + ESPERA_MS + (introNuvens ? INTRO_MS * LENTO : 0);
+// A partir de VOCE_SAI (flores.js) o VOCE não existe mais: quem já passou por ALVO abre direto na forma pronta e as
+// palavras se dissolvem uma vez (marca no localStorage); nas visitas seguintes já abre sem palavras.
+let inicioTransf = agora() < ALVO ? ALVO : agora() >= VOCE_SAI || reduzido || lerMarca() ? PRONTA : agora() + ESPERA_MS;
+let saida = agora() < VOCE_SAI ? 0 : reduzido || lerMarcaSaida() ? 1 : 0; // 0..1: quanto o VOCE já se dissolveu
+let saidaT0 = null;
 let marcado = inicioTransf === PRONTA;
 const FIM_TRANSF = ONDA_MS + 700 + VOO_MS;
 
 const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
+const flo = document.getElementById("flores"); // camada das flores e da grama, por baixo das palavras
+const fctx = flo.getContext("2d");
+const comFlores = new URLSearchParams(location.search).get("flores") !== "0", comLuzes = new URLSearchParams(location.search).get("luzes") !== "0";
 const ceu = document.getElementById("ceu"); // camada das nuvens, por cima do relógio
 const cctx = ceu.getContext("2d");
 const params = new URLSearchParams(location.search);
 const paletaDia = PALETAS[params.get("paleta")] ?? PALETAS.creme;
 const comSombra = params.get("sombra") !== "0"; // ?sombra=0 desliga
 const comSol = params.get("sol") !== "0"; // ?sol=0 volta ao bloco antigo (para comparar)
-// Semente do ruído: muda a cada visita (palavras diferentes nas nuvens). ?seed=N repete um resultado.
-const SEMENTE_RUIDO = params.has("seed") ? Number(params.get("seed")) | 0 : (Math.random() * 2 ** 31) | 0;
-const filaRuido = ordem(RUIDO.length, SEMENTE_RUIDO + 1).map((i) => RUIDO[i]); // palavras que as nuvens recebem ao reaparecer
-let ptrFila = 0;
-const novaPalavra = (emUso) => { const [p, q] = proximaPalavra(filaRuido, ptrFila, emUso); ptrFila = q; return p; };
+// Semente: muda a cada visita (nuvens sorteadas para chover, flores em outro lugar). ?seed=N repete um resultado.
+const SEMENTE = params.has("seed") ? Number(params.get("seed")) | 0 : (Math.random() * 2 ** 31) | 0;
 const css = getComputedStyle(document.documentElement);
 const cor = (n) => css.getPropertyValue(n).trim();
 const OURO = cor("--color-accent"); // dourado das palavras da forma (lido uma vez, não por palavra por quadro)
 
 let DPR = 1;           // devicePixelRatio (as letras do disco são desenhadas com setTransform)
 const largLetra = new Map(); // largura de cada letra na fonte atual da forma (limpo em montar())
-let W = 0, H = 0, RODAPE = 120, fonteForma = 12, fonteRuido = 9; // RODAPE: altura medida do relógio (px)
+let W = 0, H = 0, RODAPE = 120, fonteForma = 12; // RODAPE: altura medida do relógio (px)
 let palavras = [];    // palavras pessoais (vazio se não carregarem: nada de forma)
 let final = "";       // palavra final; vem de palavra-final.txt
-let ruido = [];       // { texto, base, fase, periodo }
 let forma = [];       // { texto, slot, base, fase, periodo, rank, p }
 let rank = [];
 let bloco = [];       // [{ x, y }]: posição de cada palavra no bloco, antes da transformação
@@ -78,7 +76,9 @@ let rotSol = 0;
 let camada = null;    // camada do disco (canvas #disco): palavras já assentadas, desenhadas uma vez e giradas por CSS
 const discoEl = document.getElementById("disco");
 // rotSol: quanto o disco já girou (rad), acumulado: a velocidade cresce enquanto o bloco vira círculo
-let nuvens = [];      // layout das nuvens (nuvens.js), com a palavra do centro em .palavra
+let nuvens = [];      // layout das nuvens (nuvens.js)
+let ultimoFlores = -Infinity, intervaloFlores = 33, dtMedio = 1 / 60; // as flores se movem devagar: redesenhadas a 30 quadros/s (menos, se o aparelho sofrer)
+let jardim = [], grama = [], palFlores = null, fDesde = []; // flores: ver flores.js
 let t0 = null;        // instante do primeiro quadro (para o intro das nuvens)
 
 // ---------- tempo no Rio (tempo.js): cobertura → quantas nuvens, vento → velocidade, dia/noite → cor ----------
@@ -238,6 +238,14 @@ function montar() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ceu.width = canvas.width; ceu.height = canvas.height;
   cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dprF = Math.min(dpr, 1.5); // formas chapadas e sem texto: 1,5× basta e custa bem menos pixels
+  flo.width = Math.round(W * dprF); flo.height = Math.round(H * dprF);
+  fctx.setTransform(dprF, 0, 0, dprF, 0, 0);
+  ultimoFlores = -Infinity;
+  jardim = planejarJardim(W, H, RODAPE, SEMENTE + 11);
+  grama = planejarGrama(W, H, SEMENTE + 13);
+  palFlores = paletaDeFlores([1, 2, 3, 4, 5].map((i) => cor(`--color-flor-${i}`)), [1, 2, 3, 4, 5].map((i) => cor(`--color-miolo-${i}`)), cor("--color-folha"), cor("--color-bg"));
+  fDesde = jardim.map(() => null);
 
   let slots = [];
   if (temForma()) {
@@ -254,7 +262,6 @@ function montar() {
     slots = preencher(m, fonteForma);
     bloco = montarBloco(slots);
   }
-  fonteRuido = Math.max(8, Math.min(11, W / 90 + 4));
 
   const rnd = (a) => Math.abs((Math.sin(a * 127.1) * 43758.5453) % 1);
   const antigos = forma;
@@ -269,6 +276,7 @@ function montar() {
     bloco: bloco[i] ?? { x: s.x, y: s.y },
     unica: prior.unicas[i],
     atraso: (s.x / W) * ONDA_MS + rnd(i + 33) * 700,
+    dSaida: rnd(i + 111) * 0.5,
     base: { x: rnd(i + 1) * W, y: rnd(i + 77) * (H - RODAPE) },
     fase: rnd(i + 5) * 6.28,
     periodo: 1800 + rnd(i + 9) * 2200,
@@ -283,47 +291,46 @@ function montar() {
     forma.forEach((it, i) => { it.disco = geoSol.membros[i]; });
   }
   montarLuz(geoSol); luzAnt = { ha: -1, ra: -1 };
-  // Ruído em grade com jitter: cobre a tela toda sem empilhar palavras.
-  let cw = fonteRuido * 3, ch = fonteRuido * 2;
-  const f = Math.max(1, Math.sqrt((W * H) / (cw * ch * RUIDO.length)));
-  cw *= f; ch *= f;
-  const cols = Math.max(1, Math.floor(W / cw)), rows = Math.max(1, Math.floor(H / ch));
-  const celulas = Math.min(RUIDO.length, cols * rows);
-  cw = W / cols; ch = H / rows;
-  const palavrasRuido = ordem(RUIDO.length, SEMENTE_RUIDO);
-  ruido = ordem(cols * rows, SEMENTE_RUIDO + 2).slice(0, celulas).map((c, i) => ({
-    texto: RUIDO[palavrasRuido[i]],
-    base: { x: (c % cols + 0.5 + (rnd(i + 301) - 0.5) * 0.5) * cw, y: (Math.floor(c / cols) + 0.5 + (rnd(i + 677) - 0.5) * 0.5) * ch },
-    ax: cw * 0.3, ay: ch * 0.3,
-    fase: rnd(i + 15) * 6.28,
-    periodo: 3000 + rnd(i + 19) * 4000,
-  }));
-  // Cada palavra de ruído vai para uma nuvem; a mais próxima do centro vira a palavra dela.
   const antes = nuvens;
   nuvens = planejarNuvens(W, H);
-  const rk = ordem(nuvens.length, SEMENTE_RUIDO + 3);
+  const rk = ordem(nuvens.length, SEMENTE + 3);
   nuvens.forEach((nv, i) => { nv.v = antes[i]?.v ?? null; nv.ch = antes[i]?.ch ?? 0; nv.rank = rk[i]; });
   aplicarTempo(tempo);
   nuvens.forEach((nv) => { nv.v ??= nv.alvoV; }); // primeira vez: já nasce no estado certo
-  const ativas = nuvens.filter((nv) => nv.alvoV === 1);
-  const destino = atribuir(ruido.map((r) => r.base), ativas);
-  ruido.forEach((r, i) => {
-    const nv = ativas[destino[i]];
-    r.nuvem = nuvens.indexOf(nv);
-    r.alvo = { x: nv.cx0 + (rnd(i + 901) - 0.5) * nv.w * 0.6, y: nv.cy + (rnd(i + 433) - 0.5) * nv.h * 0.4 };
-    r.atraso = 800 + rnd(i + 57) * 1000 + (Math.hypot(r.base.x - nv.cx0, r.base.y - nv.cy) / Math.max(W, H)) * 500;
-  });
-  nuvens.forEach((nv, c) => {
-    let melhor = null, dm = Infinity;
-    for (const r of ruido) {
-      if (r.nuvem !== c) continue;
-      const d = Math.hypot(r.base.x - nv.cx0, r.base.y - nv.cy);
-      if (d < dm) { dm = d; melhor = r; }
+}
+
+// ---------- flores (flores.js) ----------
+// A fração f cresce de 0 a 1 entre o fim do VOCE e FLORES_FIM; quantasAtivas diz quantos lugares já têm flor. Cada flor vive
+// o seu ciclo em tempo real (nasce, abre, solta uma pétala, murcha e renasce no mesmo lugar). Nas primeiras visitas do
+// quadro, as flores já ativas entram aos poucos e em fases diferentes do ciclo.
+function desenharFlores(n, t, tp, dt) {
+  const f = comFlores ? fracaoFlores(n) : 0;
+  // aparelho lento (quadros do site acima de ~22 ms): menos redesenhos das flores (o canvas guarda o último) até o resto voltar a ~60 fps
+  dtMedio += (dt - dtMedio) * 0.05;
+  if (dtMedio > 0.022) intervaloFlores = Math.min(400, intervaloFlores * 1.04 + 1);
+  else if (dtMedio < 0.0185) intervaloFlores = Math.max(33, intervaloFlores * 0.98);
+  if (t - ultimoFlores < intervaloFlores) return;
+  ultimoFlores = t;
+  fctx.clearRect(0, 0, W, H);
+  if (f <= 0 || !palFlores) return;
+  const seg = t / 1000, ativas = quantasAtivas(jardim.length, f);
+  const estados = [];
+  jardim.forEach((fl, i) => {
+    if (fl.rank >= ativas) return;
+    let est = ESTADO_FINAL, ciclo = 0;
+    if (!reduzido) {
+      if (fDesde[i] === null) fDesde[i] = tp < 600 ? seg - fl.fase * fl.ciclo : seg; // já havia flor ao abrir: em qualquer fase
+      const x = (seg - fDesde[i]) / fl.ciclo;
+      ciclo = Math.floor(x);
+      est = estadoDaFlor(x - ciclo);
     }
-    nv.palavra = antes[c]?.palavra ?? melhor?.texto ?? null; // ao redimensionar, a nuvem mantém a palavra
+    fl.tipo0 ??= fl.tipo;
+    fl.tipo = (fl.tipo0 + ciclo) % 3;
+    estados.push({ fl, est, ent: reduzido ? 1 : suave((tp - fl.entra * 1500) / 1500), cor: palFlores.cores[(fl.cor + ciclo) % palFlores.cores.length], sway: reduzido ? 0 : Math.sin(seg * 0.9 + fl.fase * 6.28) });
   });
-  const emUso = new Set(nuvens.map((nv) => nv.palavra).filter(Boolean));
-  nuvens.forEach((nv) => { if (!nv.palavra) { nv.palavra = novaPalavra(emUso); emUso.add(nv.palavra); } });
+  for (const { fl, est, ent, sway } of estados) desenharCaule(fctx, fl, est, ent, sway, palFlores);
+  for (const { fl, est, ent, cor: c, sway } of estados) desenharCabeca(fctx, fl, est, ent, sway, seg, c, comLuzes && fl.rank < 40, OURO);
+  desenharGrama(fctx, grama, H, f, seg, reduzido ? 1 : suave(tp / 2500), palFlores, reduzido);
 }
 
 // ---------- quadro ----------
@@ -335,30 +342,17 @@ function quadro(t) {
   const n = agora();
   const feitas = encaixadas(forma.length, geoSol ? curvaDoSol(n) : curva(fracao(n))); // com o sol, o disco fecha em 18/11 13h
   const k = reduzido ? 0 : t / 1000;
+  if (n >= VOCE_SAI && saida < 1) { // o VOCE se dissolve (uma vez); depois disso as palavras nem são desenhadas
+    saidaT0 ??= t;
+    saida = Math.min(1, (t - saidaT0) / SAIDA_MS);
+    if (saida >= 1) gravarMarcaSaida();
+  }
 
   ctx.clearRect(0, 0, W, H);
   ctx.textBaseline = "middle";
 
-  // Ruído: só existe no intro da primeira visita; voa até a sua nuvem e some ao chegar.
   if (t0 === null) t0 = t;
-  const ti = introNuvens ? (t - t0) / LENTO : Infinity; // ms (em tempo normal) desde o início do intro
-  if (ti < INTRO_PUFF_MS + INTRO_PUFF_DUR + 1500) {
-    ctx.textAlign = "center";
-    ctx.fillStyle = cor("--color-ruido");
-    for (const r of ruido) {
-      const x = r.base.x + Math.sin(k * 0.45 + r.fase) * r.ax;
-      const y = r.base.y + Math.cos(k * 0.37 + r.fase * 1.3) * r.ay;
-      const p = Math.min(1, Math.max(0, (ti - r.atraso) / VOO_RUIDO_MS));
-      if (p >= 1) continue;
-      const e = p * p * (3 - 2 * p);
-      const fade = 1 - Math.min(1, Math.max(0, (p - 0.75) / 0.25));
-      ctx.font = `${fonteRuido * (1 - 0.35 * e)}px ${cor("--font-display")}`;
-      ctx.globalAlpha = (y > H - RODAPE ? 0.3 : 0.55) * fade;
-      const texto = p > 0 ? embaralhar(r.texto, Math.floor(t / 90) * 977 + ((r.fase * 1000) | 0)) : r.texto;
-      ctx.fillText(texto, x * (1 - e) + r.alvo.x * e, y * (1 - e) + r.alvo.y * e);
-    }
-    ctx.textAlign = "left";
-  }
+  const tp = t - t0; // ms desde o primeiro quadro (as nuvens estufam ao abrir)
 
   // Palavras da forma.
   ctx.font = `${fonteForma}px ${cor("--font-body")}`;
@@ -366,7 +360,8 @@ function quadro(t) {
   const sol = fracaoSol(n);
   if (!reduzido) rotSol += dt * velocidadeGiro(sol) * GIRO;
   const saiDoSol = inicioTransf === PRONTA ? 1 : Math.min(1, Math.max(0, (n - inicioTransf) / FIM_TRANSF));
-  if (geoSol) desenharBrilho(geoSol, rotSol, sol, 1 - saiDoSol);
+  luz.hidden = saida >= 1 || !geoSol; // sem o VOCE também não há sol: a luz nem existe mais
+  if (geoSol && saida < 1) desenharBrilho(geoSol, rotSol, sol, 1 - saiDoSol);
   ctx.textAlign = "center";
   // Palavras do disco já assentadas (no anel, inteiras, sem animação) ficam numa camada que só gira; na onda de 21/11
   // cada palavra sai sozinha, então a camada deixa de ser usada.
@@ -374,9 +369,9 @@ function quadro(t) {
   const novas = [];
   sprNovos = 0;
   // a camada é um canvas HTML (#disco) que o navegador gira (transform), sem redesenhar nada por quadro
-  discoEl.hidden = !(usaCamada && camada);
+  discoEl.hidden = saida >= 1 || !(usaCamada && camada);
   if (!discoEl.hidden) discoEl.style.transform = `rotate(${rotSol}rad)`;
-  forma.forEach((it, i) => {
+  (saida >= 1 ? [] : forma).forEach((it, i) => {
     const alvo = rank[i] < feitas ? 1 : 0;
     if (it.p === null) it.p = alvo; // primeira vez: não anima o que já estava encaixado
     else it.p += Math.sign(alvo - it.p) * Math.min(Math.abs(alvo - it.p), dt / 1.8);
@@ -407,7 +402,9 @@ function quadro(t) {
     }
     const dx = ox * (1 - ms) + it.slot.x * ms, dy = oy * (1 - ms) + it.slot.y * ms;
     const x = vx * (1 - e) + dx * e;
-    const y = vy * (1 - e) + dy * e;
+    const sv = saida > 0 ? suave((saida - it.dSaida) / 0.5) : 0; // dissolvendo o VOCE: a palavra sobe e some
+    if (sv >= 1) return;
+    const y = vy * (1 - e) + dy * e - sv * fonteForma * 3;
 
     let texto = it.texto;
     if (!reduzido && it.p < 1) {
@@ -419,7 +416,7 @@ function quadro(t) {
     const neg = it.unica ? 1 - ms : 0; // negrito (contorno) da palavra única: some na onda de 21/11
     ctx.fillStyle = ctx.strokeStyle = OURO; // dourado, como sempre
     ctx.lineJoin = "round";
-    ctx.globalAlpha = a; // surge em fade enquanto vai para o lugar
+    ctx.globalAlpha = a * (1 - sv); // surge em fade enquanto vai para o lugar
     if (it.w * it.w * curva > 2.8) { // dobra visível (flecha do arco > 0,35 px)
       const sp = ms === 0 && texto === it.texto ? spriteDaPalavra(it, m) : null; // palavra pronta: um drawImage em vez de letra a letra
       if (sp) {
@@ -436,8 +433,8 @@ function quadro(t) {
   ctx.textAlign = "left";
   if (novas.length) acrescentarNaCamada(novas);
 
-  desenharCeu(t, ti, dt);
-  if (!marcadoNuvens && ti > INTRO_MS) { gravarMarcaNuvens(); marcadoNuvens = true; }
+  desenharFlores(n, t, tp, dt);
+  desenharCeu(t, tp, dt);
   if (!marcado && temForma() && n > inicioTransf + FIM_TRANSF) { gravarMarca(); marcado = true; }
   relogio(n);
   requestAnimationFrame(quadro);
@@ -549,16 +546,15 @@ function desenharBrilho(g, rot, sol, vivo) {
 }
 
 // ---------- nuvens (camada #ceu, por cima de tudo, inclusive do relógio) ----------
-function desenharCeu(t, ti, dt) {
+function desenharCeu(t, tp, dt) {
   cctx.clearRect(0, 0, W, H);
-  const intro = ti !== Infinity;
   // vento: a velocidade segue o fator suavemente; a deriva é acumulada (nada pula quando o vento muda)
   fatorAtual += (fatorAlvo - fatorAtual) * Math.min(1, dt / 2);
-  derivaT += reduzido ? 0 : dt * fatorAtual * (intro ? suave((ti - INTRO_DERIVA_MS) / 1000) : 1);
+  derivaT += reduzido ? 0 : dt * fatorAtual;
   // dia/noite: a cor muda aos poucos
   noite += ((tempo.dia ? 0 : 1) - noite) * Math.min(1, dt / 3);
   const paleta = noite < 0.002 ? paletaDia : misturar(paletaDia, PALETAS.noite, noite);
-  const bob = reduzido ? 0 : intro ? suave((ti - 4500) / 1500) : 1;
+  const bob = reduzido ? 0 : 1;
   cctx.textAlign = "center";
   cctx.textBaseline = "middle";
   // Calcula estado e posição de todas as nuvens; as sombras são desenhadas primeiro, para ficarem por baixo
@@ -567,20 +563,15 @@ function desenharCeu(t, ti, dt) {
   nuvens.forEach((nv, c) => {
     // nuvens entram estufando e saem murchando quando a cobertura muda (direto, com movimento reduzido)
     nv.v = reduzido ? nv.alvoV : nv.v + Math.sign(nv.alvoV - nv.v) * Math.min(Math.abs(nv.alvoV - nv.v), dt / 1.5);
-    const uIntro = intro ? Math.min(1, Math.max(0, (ti - INTRO_PUFF_MS - c * 120) / INTRO_PUFF_DUR)) : 1;
+    const uIntro = reduzido ? 1 : Math.min(1, Math.max(0, (tp - c * PUFF_ATRASO_MS) / PUFF_MS)); // estufam ao abrir, uma depois da outra
     const u = uIntro * nv.v;
     const pos = posicao(nv, derivaT, reduzido ? 0 : t / 1000, bob);
-    // deu a volta (saiu pela direita, voltou pela esquerda, fora da tela): ganha uma palavra nova
-    if (nv.cxAnt !== undefined && pos.cx < nv.cxAnt - nv.span / 2) {
-      nv.palavra = novaPalavra(new Set(nuvens.map((o) => o.palavra)));
-    }
-    nv.cxAnt = pos.cx;
     if (u <= 0) return;
     vivas.push({ nv, c, u, ...pos });
   });
   if (comSombra) for (const { nv, cx, cy, u } of vivas) desenharSombra(cctx, nv, cx, cy, paleta, 0.9 * Math.min(1, u * 2));
   // chuva: depois do intro, com rampa; atrás do corpo das nuvens (que são desenhadas em seguida)
-  const rampaChuva = reduzido ? 0 : suave((ti - INTRO_MS) / 2000);
+  const rampaChuva = reduzido ? 0 : suave((tp - 2500) / 2000);
   const incl = Math.min(0.25, Math.max(0.02, ((fatorAtual - 0.5) / 2) * 0.25));
   for (const { nv, u, cx, cy } of vivas) {
     const alvo = nv.alvoCh * rampaChuva;
@@ -588,17 +579,7 @@ function desenharCeu(t, ti, dt) {
     if (nv.ch < 0.005) { nv.ch = alvo === 0 ? 0 : nv.ch; continue; }
     desenharChuva(cctx, nv, cx, cy, t / 1000, nv.ch, paleta, incl, Math.min(1, u * 1.5));
   }
-  for (const { nv, c, u, cx, cy } of vivas) {
-    desenharNuvem(cctx, nv, cx, cy, u, paleta, 0.95);
-    const a = (intro ? suave((ti - INTRO_PALAVRA_MS - c * 60) / 900) : 1) * Math.min(1, nv.v * 2);
-    if (a <= 0) continue;
-    const tam = Math.min(19 * ESCALA_NUVEM, Math.max(8, 11 * ESCALA_NUVEM, nv.w * 0.13)); // acompanha o tamanho da nuvem (piso de 8 px)
-    cctx.font = `${tam}px ${cor("--font-display")}`;
-    cctx.fillStyle = paleta.texto;
-    cctx.globalAlpha = 0.9 * a;
-    const texto = intro && ti < INTRO_PALAVRA_MS + 1200 && a < 1 ? embaralhar(nv.palavra, Math.floor(t / 90) * 977 + c) : nv.palavra;
-    cctx.fillText(texto, Math.round(cx), Math.round(cy));
-  }
+  for (const { nv, u, cx, cy } of vivas) desenharNuvem(cctx, nv, cx, cy, u, paleta, 0.95);
   cctx.globalAlpha = 1;
 }
 

@@ -14,7 +14,13 @@
   --color-text: #efdeb3;
   --color-timer: #e8b83f;
   --color-accent: #e8b83f;  /* palavras da forma (vagando e encaixadas) */
-  --color-ruido: #a89c85;   /* palavras de fundo */
+  /* flores (cores chapadas, sem gradiente): pétalas e miolos; a grama e os caules usam --color-folha */
+  --color-flor-1: #e8b83f; --color-miolo-1: #efdeb3;
+  --color-flor-2: #efdeb3; --color-miolo-2: #e8b83f;
+  --color-flor-3: #d98e6a; --color-miolo-3: #e8b83f;
+  --color-flor-4: #cc8a86; --color-miolo-4: #efdeb3;
+  --color-flor-5: #f0c09a; --color-miolo-5: #d98e6a;
+  --color-folha: #689c8e;
 
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Agilera", Georgia, "Times New Roman", serif;

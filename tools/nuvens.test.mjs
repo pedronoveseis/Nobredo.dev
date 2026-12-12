@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gerarNuvem, planejarNuvens, maxNuvens, atribuir, posicao, estufar, faixas, misturar, gerarGotas, gotasVisiveis, desenharChuva, PALETAS } from "../site/assets/nuvens.js";
+import { gerarNuvem, planejarNuvens, maxNuvens, posicao, estufar, faixas, misturar, gerarGotas, gotasVisiveis, desenharChuva, PALETAS } from "../site/assets/nuvens.js";
 
 test("gerarNuvem: determinística e com largura 1 centrada", () => {
   assert.deepEqual(gerarNuvem(7), gerarNuvem(7));
@@ -42,16 +42,6 @@ test("posicao: deriva para a direita e reentra do outro lado", () => {
     const { cx } = posicao(nv, t, t);
     assert.ok(cx >= nv.xmin && cx <= nv.xmin + nv.span);
   }
-});
-
-test("atribuir: toda palavra vai para uma nuvem, sem estourar a capacidade", () => {
-  const nuvens = planejarNuvens(390, 844);
-  const pontos = Array.from({ length: 300 }, (_, i) => ({ x: (i * 37) % 390, y: (i * 91) % 844 }));
-  const d = atribuir(pontos, nuvens);
-  assert.equal(d.length, 300);
-  assert.ok(d.every((c) => c >= 0 && c < nuvens.length));
-  const area = nuvens.map((n) => n.w * n.h), soma = area.reduce((a, b) => a + b, 0);
-  nuvens.forEach((_, c) => assert.ok(d.filter((x) => x === c).length <= Math.ceil((300 * area[c]) / soma) + 1));
 });
 
 test("estufar: 0 → 1 com leve overshoot", () => {

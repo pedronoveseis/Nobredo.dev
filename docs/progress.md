@@ -14,7 +14,8 @@
 | Ruído (palavras de 4 letras) | ~940 palavras importadas e filtradas; some em 21/11 00h |
 | Brand book | Cores e fonte aplicadas (fundo `#5D5048`, texto `#EFDEB3`, timer e forma `#E8B83F`, Agilera) |
 | Conteúdo pessoal | Texto simples em `site/assets/pessoais.txt` e `palavra-final.txt` |
-| Testes | 58, rodam no deploy (`node --test tools/*.test.mjs`) |
+| Flores (branch `flores`, ainda não na `main`) | VOCE sai em 12/12, flores germinam até 29/12 00h, grama e luzinhas, cores chapadas; nuvens sem palavras; aguardando validação com vídeo e prints |
+| Testes | 68, rodam no deploy (`node --test tools/*.test.mjs`) |
 
 ## 2. Linha do tempo das decisões
 1. **Rodadas 1 a 5:** backend Ktor + SQLite + admin. Descartado.
@@ -35,7 +36,7 @@
 - No zsh interativo `#` não é comentário: não colar comandos com `# ...`.
 
 ## 4. Pendências
-- Logotipo "nobredo" e revisão de `tools/bloqueadas.txt` e `site/assets/ruido.js`: descartados pelo autor.
+- Logotipo "nobredo": descartado pelo autor. O ruído de 4 letras (`ruido.js`, `importar-ruido.mjs`, `bloqueadas.txt`) foi retirado na branch `flores`.
 - Link já enviado: `https://pedronoveseis.github.io/Nobredo.dev/`. Site conferido no ar em 01/11 (iPhone 12 simulado).
 - Decidir se `?data=` e `?reset=1` saem depois de 21/11.
 - Opcional: aumentar `ESCALA_FORMA` no celular em retrato (o autor achou bom como está).
@@ -44,7 +45,6 @@
 ```sh
 python3 -m http.server 8080 --directory site   # ver localmente; ?data=2026-11-20T12:00:00-03:00
 node --test tools/*.test.mjs                   # testes
-node tools/importar-ruido.mjs pagina.html      # regenera o ruído (opcional)
 ```
 Para mudar o conteúdo: edite `site/assets/pessoais.txt` e `palavra-final.txt`, faça commit e push na `main`; o deploy leva cerca de um minuto.
 

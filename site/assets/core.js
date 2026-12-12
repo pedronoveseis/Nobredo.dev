@@ -38,30 +38,6 @@ export function ordem(n, seed) {
   return a;
 }
 
-// Palavras sem anagramas entre si (ignora acento e caixa): ficam a primeira de cada conjunto de letras. Assim
-// duas palavras de ruído nunca embaralham para o mesmo texto (nem uma vira outra) enquanto voam.
-export function semAnagramas(lista) {
-  const visto = new Set();
-  return lista.filter((p) => {
-    const chave = [...p.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()].sort().join("");
-    if (visto.has(chave)) return false;
-    visto.add(chave);
-    return true;
-  });
-}
-
-// Próxima palavra da fila (a partir de `ponteiro`, dando a volta) que não esteja em `emUso` (Set).
-// Devolve [palavra, novoPonteiro]. Se todas estiverem em uso, devolve a do ponteiro.
-export function proximaPalavra(fila, ponteiro, emUso) {
-  const n = fila.length;
-  if (!n) return [null, 0];
-  for (let k = 0; k < n; k++) {
-    const i = (ponteiro + k) % n;
-    if (!emUso.has(fila[i])) return [fila[i], (i + 1) % n];
-  }
-  return [fila[ponteiro % n], (ponteiro + 1) % n];
-}
-
 // Troca a ordem das letras; garante resultado diferente quando possível.
 export function embaralhar(palavra, seed) {
   const letras = [...palavra];

@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INICIO, ALVO, JUNTOS_DESDE, fracao, curva, ordem, proximaPalavra, semAnagramas, embaralhar, encaixadas, partes, linhasBloco, dprEfetivo, priorizarUnicas } from "../site/assets/core.js";
-import { RUIDO } from "../site/assets/ruido.js";
+import { INICIO, ALVO, JUNTOS_DESDE, fracao, curva, ordem, embaralhar, encaixadas, partes, linhasBloco, dprEfetivo, priorizarUnicas } from "../site/assets/core.js";
 import { readFileSync } from "node:fs";
-import { bloqueadasDoArquivo, filtrar, semAcento } from "./importar-ruido.mjs";
 
 test("fração: limites e meio da janela", () => {
   assert.equal(fracao(INICIO - 1), 0);
@@ -55,18 +53,6 @@ test("bloco: mantém a ordem, cabe na largura e justifica as linhas cheias", () 
   assert.deepEqual(linhasBloco([], 100, 5), []);
 });
 
-test("ruído: entre 900 e 1000 palavras de exatamente 4 letras, sem repetição", () => {
-  assert.ok(RUIDO.length >= 900 && RUIDO.length <= 1000);
-  assert.ok(RUIDO.every((p) => [...p].length === 4));
-  assert.equal(new Set(RUIDO).size, RUIDO.length);
-});
-
-test("ruído: nenhuma palavra da lista de bloqueadas (nem a palavra final)", () => {
-  const nega = new Set(bloqueadasDoArquivo(readFileSync(new URL("./bloqueadas.txt", import.meta.url), "utf8")).map(semAcento));
-  assert.ok(nega.size > 10);
-  assert.deepEqual(RUIDO.filter((p) => nega.has(semAcento(p))), []);
-});
-
 test("ordem: permutação determinística", () => {
   const a = ordem(278, 4);
   assert.deepEqual(a, ordem(278, 4));
@@ -93,12 +79,6 @@ test("partes", () => {
   assert.deepEqual(partes(-5), [0, 0, 0, 0]);
 });
 
-test("importador: filtra tamanho, maiúsculas, abreviações, duplicatas e bloqueadas", () => {
-  const { ficam, fora } = filtrar(["amor", "Davi", "P.S.", "casa", "casa", "ÓDIO", "ódio", "abc", "ação", "você"], ["odio", "voce"]);
-  assert.deepEqual(ficam, ["amor", "casa", "ação"]);
-  assert.deepEqual(fora, ["Davi", "P.S.", "casa", "ÓDIO", "ódio", "abc", "você"]);
-});
-
 test("empacotar: respeita o trecho, cola as pontas e usa todas as palavras", async () => {
   const { empacotar } = await import("../site/assets/core.js");
   const larguras = [30, 55, 22, 70, 40, 18, 62, 35, 26, 48];
@@ -119,25 +99,6 @@ test("empacotar: respeita o trecho, cola as pontas e usa todas as palavras", asy
     }
   }
   assert.equal(usadas.size, larguras.length);
-});
-
-test("semAnagramas: o ruído usado não tem anagramas, e embaralhar nunca colide entre palavras", () => {
-  assert.deepEqual(semAnagramas(["toro", "roto", "Ágil", "gail", "mar"]), ["toro", "Ágil", "mar"]);
-  const u = semAnagramas(RUIDO);
-  assert.ok(u.length > 600, `sobraram ${u.length}`);
-  const finais = new Map();
-  u.forEach((p, i) => { const e = embaralhar(p, i); assert.ok(!finais.has(e), `${p} e ${finais.get(e)} embaralham igual`); finais.set(e, p); });
-});
-
-test("proximaPalavra: pula as em uso, dá a volta e é determinística", () => {
-  const fila = ["a", "b", "c", "d"];
-  assert.deepEqual(proximaPalavra(fila, 0, new Set()), ["a", 1]);
-  assert.deepEqual(proximaPalavra(fila, 0, new Set(["a", "b"])), ["c", 3]);
-  assert.deepEqual(proximaPalavra(fila, 3, new Set(["d", "a"])), ["b", 2]);
-  assert.deepEqual(proximaPalavra(fila, 1, new Set(fila)), ["b", 2]); // tudo em uso: devolve a do ponteiro
-  assert.deepEqual(proximaPalavra([], 0, new Set()), [null, 0]);
-  const emUso = new Set();
-  for (let k = 0; k < 4; k++) { const p = proximaPalavra(fila, 0, emUso)[0]; assert.ok(!emUso.has(p)); emUso.add(p); }
 });
 
 test("dprEfetivo: celular fica como está; tela grande Retina é limitada; nunca abaixo de 1", () => {

@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, quantasAtivas, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
+
+test("datas: o VOCE sai antes das flores, e a tela cheia é em 29/12 00h (-03:00)", () => {
+  assert.ok(VOCE_SAI < FLORES_INICIO && FLORES_INICIO < FLORES_FIM);
+  assert.equal(FLORES_FIM, Date.parse("2026-12-29T00:00:00-03:00"));
+});
+
+test("fracaoFlores: 0 antes, 1 em 29/12, cresce sem parar", () => {
+  assert.equal(fracaoFlores(FLORES_INICIO - 1), 0);
+  assert.equal(fracaoFlores(FLORES_FIM), 1);
+  assert.equal(fracaoFlores(FLORES_FIM + 1e9), 1);
+  let ant = 0;
+  for (let k = 0; k <= 100; k++) { const f = fracaoFlores(FLORES_INICIO + ((FLORES_FIM - FLORES_INICIO) * k) / 100); assert.ok(f >= ant); ant = f; }
+});
+
+test("quantasAtivas: nenhuma com f = 0, todas em f = 1, ao menos uma assim que começa, só sobe", () => {
+  assert.equal(quantasAtivas(100, 0), 0);
+  assert.equal(quantasAtivas(100, 1), 100);
+  assert.ok(quantasAtivas(100, 0.001) >= 1);
+  let ant = 0;
+  for (let k = 0; k <= 200; k++) { const q = quantasAtivas(100, k / 200); assert.ok(q >= ant && q <= 100); ant = q; }
+});
+
+test("estadoDaFlor: caule sobe, abre, solta a pétala, murcha; tudo em 0..1", () => {
+  const a = estadoDaFlor(0), b = estadoDaFlor(0.4), c = estadoDaFlor(0.7), d = estadoDaFlor(0.99);
+  assert.deepEqual([a.caule, a.abertura, a.murcha], [0, 0, 0]);
+  assert.equal(b.caule, 1); assert.equal(b.abertura, 1); assert.equal(b.murcha, 0);
+  assert.ok(c.solta > 0 && c.solta < 1);
+  assert.equal(d.murcha, 1);
+  for (let k = 0; k <= 100; k++) for (const v of Object.values(estadoDaFlor(k / 100))) assert.ok(v >= 0 && v <= 1);
+});
+
+test("planejarJardim: determinístico, flores dentro da tela, sem encostar, ranks distintos, ordenadas de cima para baixo", () => {
+  for (const [W, H] of [[1440, 900], [390, 844]]) {
+    const j = planejarJardim(W, H, 110, 3), k = planejarJardim(W, H, 110, 3);
+    assert.deepEqual(j, k);
+    assert.ok(j.length >= 30 && j.length <= 140, `${W}x${H}: ${j.length}`);
+    assert.ok(j.every((f) => f.x >= 0 && f.x <= W && f.y >= 0 && f.y <= H && f.ry > H));
+    assert.equal(new Set(j.map((f) => f.rank)).size, j.length);
+    for (let i = 1; i < j.length; i++) assert.ok(j[i].y >= j[i - 1].y);
+    for (let a = 0; a < j.length; a++) for (let b = a + 1; b < j.length; b++) assert.ok(Math.hypot(j[a].x - j[b].x, j[a].y - j[b].y) >= ((j[a].tam + j[b].tam) / 2) * 0.78 - 1e-6);
+  }
+  assert.notDeepEqual(planejarJardim(800, 600, 100, 1), planejarJardim(800, 600, 100, 2));
+});
+
+test("planejarJardim: as flores cobrem a tela (cada quarto da tela tem flores)", () => {
+  const W = 1440, H = 900, j = planejarJardim(W, H, 110, 5);
+  for (const [x0, y0] of [[0, 0], [W / 2, 0], [0, H / 2], [W / 2, H / 2]]) assert.ok(j.filter((f) => f.x >= x0 && f.x < x0 + W / 2 && f.y >= y0 && f.y < y0 + H / 2).length >= 5);
+});
+
+test("pontosDoCaule: começa na raiz, termina na cabeça (balanço só mexe na ponta) e respeita a fração", () => {
+  const fl = { x: 200, y: 100, rx: 180, ry: 700, curva: 0.4 };
+  const cheio = pontosDoCaule(fl, 1, 0).pts;
+  assert.deepEqual([cheio[0].x, cheio[0].y], [180, 700]);
+  assert.ok(Math.abs(cheio.at(-1).x - 200) < 1e-9 && Math.abs(cheio.at(-1).y - 100) < 1e-9);
+  const meio = pontosDoCaule(fl, 0.5, 0).pts;
+  assert.ok(meio.at(-1).y > 100 && meio.at(-1).y < 700);
+  assert.ok(pontosDoCaule(fl, 1, 1).pts.at(-1).x > 200);
+  assert.equal(pontosDoCaule(fl, 0, 0).pts.length, 11);
+});
+
+test("planejarGrama: determinística, na largura da tela, e as lâminas brotam antes de metade do caminho", () => {
+  const g = planejarGrama(1000, 800, 5);
+  assert.deepEqual(g, planejarGrama(1000, 800, 5));
+  assert.ok(g.length >= 40 && g.every((b) => b.x >= -30 && b.x <= 1030 && b.h > 0 && b.thr >= 0 && b.thr < 0.6));
+});
+
+test("cores: mistura, e a paleta é chapada (só cores hex, sem gradiente)", () => {
+  assert.equal(misturaHex("#000000", "#ffffff", 0.5), "#808080");
+  const p = paletaDeFlores(["#e8b83f"], ["#efdeb3"], "#689c8e", "#5d5048");
+  const hexOk = /^#[0-9a-f]{6}$/;
+  assert.ok([p.cores[0].petala, p.cores[0].sombra, p.cores[0].miolo, p.folha, p.folhaEscura, p.folhaClara].every((c) => hexOk.test(c)));
+});
