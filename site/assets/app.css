@@ -29,7 +29,7 @@ body {
   position: fixed;
   left: 0; right: 0; bottom: 0;
   padding: 0 var(--space) calc(var(--space) + env(safe-area-inset-bottom));
-  text-shadow: 0 0 .6rem var(--color-bg), 0 0 .6rem var(--color-bg);
+  text-shadow: 0 0 .6rem var(--color-bg), 0 0 .6rem var(--color-bg), 0 0 .3rem var(--color-bg), 0 0 .3rem var(--color-bg), 0 0 .15rem var(--color-bg); /* contorno na cor do fundo: o contador se lê sobre as flores */
   pointer-events: none;
 }
 

@@ -55,6 +55,11 @@ const ceu = document.getElementById("ceu"); // camada das nuvens, por cima do re
 const cctx = ceu.getContext("2d");
 const params = new URLSearchParams(location.search);
 const paletaDia = PALETAS[params.get("paleta")] ?? PALETAS.creme;
+// Feature flag: nuvens e chuva. Desligadas por enquanto (não combinam com as flores). Para religar, troque
+// NUVENS_LIGADAS por true ou abra o site com ?nuvens=1 (?nuvens=0 força desligar). Desligadas, o site também não consulta o tempo.
+const NUVENS_LIGADAS = false;
+const comNuvens = params.has("nuvens") ? params.get("nuvens") === "1" : NUVENS_LIGADAS;
+document.getElementById("credito").hidden = !comNuvens; // o crédito da Open-Meteo só aparece com as nuvens (que usam o tempo)
 const comSombra = params.get("sombra") !== "0"; // ?sombra=0 desliga
 const comSol = params.get("sol") !== "0"; // ?sol=0 volta ao bloco antigo (para comparar)
 // Semente: muda a cada visita (nuvens sorteadas para chover, flores em outro lugar). ?seed=N repete um resultado.
@@ -548,6 +553,7 @@ function desenharBrilho(g, rot, sol, vivo) {
 // ---------- nuvens (camada #ceu, por cima de tudo, inclusive do relógio) ----------
 function desenharCeu(t, tp, dt) {
   cctx.clearRect(0, 0, W, H);
+  if (!comNuvens) return;
   // vento: a velocidade segue o fator suavemente; a deriva é acumulada (nada pula quando o vento muda)
   fatorAtual += (fatorAlvo - fatorAtual) * Math.min(1, dt / 2);
   derivaT += reduzido ? 0 : dt * fatorAtual;
@@ -607,11 +613,11 @@ let redim;
 addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(montar, 150); });
 // O tempo atrasa no máximo 1,5 s o começo; se vier depois, as nuvens ajustam sozinhas.
 const simulado = lerSimulado(location.search) !== null;
-const pTempo = simulado ? Promise.resolve() : carregarTempo(Date.now()).then(aplicarTempo);
+const pTempo = simulado || !comNuvens ? Promise.resolve() : carregarTempo(Date.now()).then(aplicarTempo);
 const atraso = (ms) => new Promise((ok) => setTimeout(ok, ms));
 Promise.all([carregarPessoais(), document.fonts?.load(`1em ${cor("--font-display")}`).catch(() => {}), document.fonts?.ready, Promise.race([pTempo, atraso(1500)])]).then(() => { montar(); requestAnimationFrame(quadro); });
 // Atualiza a cada 15 min e ao voltar para a aba.
-if (!simulado) {
+if (!simulado && comNuvens) {
   let ultimaBusca = Date.now();
   const atualizar = () => { ultimaBusca = Date.now(); buscarTempo(ultimaBusca).then(aplicarTempo); };
   setInterval(atualizar, ATUALIZAR_MS);
