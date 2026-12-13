@@ -15,25 +15,26 @@ export const suave = (v) => { const p = clamp(v, 0, 1); return p * p * (3 - 2 * 
 // Quanto do caminho até a tela cheia já passou (0 antes de FLORES_INICIO, 1 em FLORES_FIM).
 export const fracaoFlores = (n) => clamp((n - FLORES_INICIO) / (FLORES_FIM - FLORES_INICIO), 0, 1);
 
-// Quantos dos `total` lugares já têm flor com a fração `f`: sobe devagar e sempre no mesmo ritmo (linear), uma flor
-// nova a cada poucas horas, até todos os lugares em f = 1 (29/12 00h). Nada de salto no começo.
-export function quantasAtivas(total, f) {
-  if (f <= 0) return 0;
-  if (f >= 1) return total;
-  return clamp(Math.ceil(total * f - 1e-9), 1, total);
+// Crescimento (0..1) do caule do lugar de ordem `rank` (de `total`) com a fração `f`: cada caule começa a brotar numa hora
+// diferente e leva ~2,5 dias para chegar ao tamanho final (a fração 0,15 do caminho). Os últimos terminam antes de f = 1,
+// então em 29/12 00h todos já estão altos. Sobe devagar, um pouco todo dia.
+export const NASCE_ATE = 0.82, DURACAO_CAULE = 0.15;
+export function crescimentoDoCaule(f, rank, total) {
+  const nasce = (rank / Math.max(1, total)) * NASCE_ATE;
+  return suave(rampa(f, nasce, nasce + DURACAO_CAULE));
 }
 
-// Estado de uma flor na posição `u` (0..1) do seu ciclo. Cada ciclo: o caule sobe, as folhas brotam, a flor abre,
-// solta uma pétala, murcha e some; no ciclo seguinte nasce outra no mesmo lugar.
+// Estado da cabeça na posição `u` (0..1) do seu ciclo (em tempo real, 18 a 30 s). O caule já está pronto (cresce em dias, ver
+// crescimentoDoCaule) e fica; a cabeça nasce como botão, abre, solta uma pétala, murcha e some, e no ciclo seguinte nasce outra.
 export function estadoDaFlor(u) {
   return {
-    caule: suave(rampa(u, 0, 0.2)),
+    botao: suave(rampa(u, 0, 0.12)), // o botão surge na ponta do caule
     abertura: suave(rampa(u, 0.2, 0.36)),
     solta: rampa(u, 0.55, 0.85), // 0 = pétala presa, 1 = chegou ao fim da queda
     murcha: suave(rampa(u, 0.84, 0.97)),
   };
 }
-export const ESTADO_FINAL = { caule: 1, abertura: 1, solta: 0, murcha: 0 }; // movimento reduzido: flor aberta, parada
+export const ESTADO_FINAL = { botao: 1, abertura: 1, solta: 0, murcha: 0 }; // movimento reduzido: flor aberta, parada
 
 // Cores. Chapadas: a "sombra" é a mesma cor misturada ao fundo, só para separar as pétalas.
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -90,7 +91,7 @@ export function planejarGrama(W, H, seed = 5) {
   return Array.from({ length: n }, (_, i) => ({
     x: ((i + rnd()) / n) * W * 1.04 - W * 0.02,
     h: (26 + rnd() ** 2 * 80) * esc, w: (5 + rnd() * 5) * esc, bend: (rnd() - 0.5) * 0.7,
-    thr: rnd() * 0.85, fase: rnd() * 6.28, tom: Math.floor(rnd() * 3), entra: rnd(),
+    thr: rnd() * 0.7, fase: rnd() * 6.28, tom: Math.floor(rnd() * 3), entra: rnd(),
   }));
 }
 
@@ -143,13 +144,11 @@ function spriteDaCabeca(tipo, cor, passo) {
   return sp;
 }
 
-// Primeira passada: caule e folhas. `e` = estado, `ent` (0..1) = entrada ao abrir o site, `sway` (-1..1).
-export function desenharCaule(c, fl, e, ent, sway, pal) {
-  const frac = e.caule * ent;
+// Primeira passada: caule e folhas. `cresce` = quanto o caule já cresceu (0..1, em dias), `ent` (0..1) = entrada ao abrir o site, `sway` (-1..1).
+export function desenharCaule(c, fl, cresce, ent, sway, pal) {
+  const frac = cresce * ent;
   if (frac <= 0.001) return;
   const { pts } = pontosDoCaule(fl, frac, sway);
-  const alfa = 1 - e.murcha;
-  c.globalAlpha = alfa;
   c.strokeStyle = pal.folha; c.lineWidth = Math.max(2, fl.tam * 0.07); c.lineCap = "round"; c.lineJoin = "round";
   c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke();
   fl.folhas.forEach((fo, i) => {
@@ -160,20 +159,19 @@ export function desenharCaule(c, fl, e, ent, sway, pal) {
     c.save(); c.translate(p.x, p.y); c.rotate(ref.ang + fo.lado * 1.15);
     c.fillStyle = i % 2 ? pal.folhaEscura : pal.folhaClara; elipse(c, 0, -len / 2, len * 0.26, len / 2); c.restore();
   });
-  c.globalAlpha = 1;
 }
 
 // Segunda passada: cabeça, pétala solta e luzinha. `luz` liga a luzinha dourada que sobe da flor aberta.
-export function desenharCabeca(c, fl, e, ent, sway, t, cor, luz, ouro) {
-  const { pts, ang } = pontosDoCaule(fl, e.caule, sway);
+export function desenharCabeca(c, fl, cresce, e, ent, sway, t, cor, luz, ouro) {
+  const { pts, ang } = pontosDoCaule(fl, cresce * ent, sway);
   const tip = pts[pts.length - 1];
-  const alfa = (1 - e.murcha) * ent;
-  if (alfa <= 0.01 || e.caule <= 0.001) return;
-  const aberta = e.caule >= 0.98;
+  const aberta = cresce >= 0.98; // o caule já chegou ao tamanho final: a cabeça pode nascer
+  const alfa = (aberta ? (1 - e.murcha) * e.botao : 1) * ent;
+  if (alfa <= 0.01 || cresce <= 0.001) return;
   c.globalAlpha = alfa;
-  if (!aberta) { c.fillStyle = cor.petala; elipse(c, tip.x, tip.y, fl.tam * 0.04 * e.caule, fl.tam * 0.05 * e.caule); c.globalAlpha = 1; return; }
+  if (!aberta) { c.fillStyle = cor.petala; elipse(c, tip.x, tip.y, fl.tam * 0.04 * cresce, fl.tam * 0.05 * cresce); c.globalAlpha = 1; return; }
   const ab = e.abertura * (1 - e.murcha);
-  const esc = (0.3 + 0.7 * e.abertura) * (1 - 0.35 * e.murcha) * ent;
+  const esc = (0.3 + 0.7 * e.abertura) * (0.3 + 0.7 * e.botao) * (1 - 0.35 * e.murcha) * ent;
   c.save(); c.translate(tip.x, tip.y); c.rotate(ang + sway * 0.05 + e.murcha * 0.6 * (fl.curva >= 0 ? 1 : -1));
   const sp = spriteDaCabeca(fl.tipo, cor, Math.round(ab * PASSOS)), k = (fl.tam * esc) / REF; // cabeça pronta (um drawImage), só escalada
   c.drawImage(sp, -SP_OX * k, -SP_OY * k, sp.width / SP_ESC * k, sp.height / SP_ESC * k);
@@ -196,7 +194,7 @@ export function desenharCabeca(c, fl, e, ent, sway, t, cor, luz, ouro) {
 export function desenharGrama(c, grama, H, f, t, ent, pal, parada = false) {
   const tons = [pal.folha, pal.folhaEscura, pal.folhaClara];
   for (const b of grama) {
-    const g = Math.min(suave(rampa(f, b.thr, b.thr + 0.1)), suave((ent - b.entra * 0.6) / 0.4));
+    const g = Math.min(suave(rampa(f, b.thr, b.thr + 0.3)), suave((ent - b.entra * 0.6) / 0.4)); // brota na vez dela e cresce ao longo de ~5 dias
     if (g <= 0.01) continue;
     const h = b.h * g, sw = parada ? 0 : Math.sin(t * 1.3 + b.fase) * h * 0.08;
     const bx = b.x, by = H + 2, tx = b.x + b.bend * h + sw, ty = H - h;

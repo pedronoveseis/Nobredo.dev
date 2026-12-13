@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, quantasAtivas, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
+import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, crescimentoDoCaule, NASCE_ATE, DURACAO_CAULE, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
 
 test("datas: o VOCE sai antes das flores, e a tela cheia é em 29/12 00h (-03:00)", () => {
   assert.ok(VOCE_SAI < FLORES_INICIO && FLORES_INICIO < FLORES_FIM);
@@ -15,24 +15,27 @@ test("fracaoFlores: 0 antes, 1 em 29/12, cresce sem parar", () => {
   for (let k = 0; k <= 100; k++) { const f = fracaoFlores(FLORES_INICIO + ((FLORES_FIM - FLORES_INICIO) * k) / 100); assert.ok(f >= ant); ant = f; }
 });
 
-test("quantasAtivas: nenhuma com f = 0, todas em f = 1, ao menos uma assim que começa, só sobe", () => {
-  assert.equal(quantasAtivas(100, 0), 0);
-  assert.equal(quantasAtivas(100, 1), 100);
-  assert.ok(quantasAtivas(100, 0.001) >= 1);
-  let ant = 0;
-  for (let k = 0; k <= 200; k++) { const q = quantasAtivas(100, k / 200); assert.ok(q >= ant && q <= 100); ant = q; }
+test("crescimentoDoCaule: 0 no começo, 1 antes de 29/12, só sobe e devagar (dias), cada caule na sua hora", () => {
+  assert.ok(NASCE_ATE + DURACAO_CAULE < 1); // o último caule termina antes de f = 1
+  for (const rank of [0, 40, 99]) {
+    assert.equal(crescimentoDoCaule(0, rank, 100) === 0 || rank === 0, true);
+    assert.equal(crescimentoDoCaule(1, rank, 100), 1);
+    let ant = 0;
+    for (let k = 0; k <= 400; k++) { const c = crescimentoDoCaule(k / 400, rank, 100); assert.ok(c >= ant && c <= 1); ant = c; }
+  }
+  // de um dia para o outro (1/17 do caminho) a mudança é pequena para todos os caules
+  for (let rank = 0; rank < 100; rank += 7) for (let k = 0; k < 16; k++) assert.ok(crescimentoDoCaule((k + 1) / 17, rank, 100) - crescimentoDoCaule(k / 17, rank, 100) < 0.6);
+  // quantos caules já brotaram sobe de pouco a pouco
+  const brotados = (f) => Array.from({ length: 100 }, (_, r) => crescimentoDoCaule(f, r, 100)).filter((c) => c > 0).length;
+  assert.ok(brotados(0.04) <= 8);
+  assert.ok(brotados(0.5) > 40 && brotados(0.5) < 70);
+  assert.equal(brotados(0.99), 100);
 });
 
-test("quantasAtivas: ritmo constante, sem salto (no máximo uma flor a mais por 1% do caminho, com 100 lugares) e metade no meio", () => {
-  assert.equal(quantasAtivas(100, 0.5), 50);
-  assert.ok(quantasAtivas(100, 0.04) <= 4); // no 1º dia, poucas
-  for (let k = 0; k < 100; k++) assert.ok(quantasAtivas(100, (k + 1) / 100) - quantasAtivas(100, k / 100) <= 1);
-});
-
-test("estadoDaFlor: caule sobe, abre, solta a pétala, murcha; tudo em 0..1", () => {
+test("estadoDaFlor: botão surge, abre, solta a pétala, murcha; tudo em 0..1", () => {
   const a = estadoDaFlor(0), b = estadoDaFlor(0.4), c = estadoDaFlor(0.7), d = estadoDaFlor(0.99);
-  assert.deepEqual([a.caule, a.abertura, a.murcha], [0, 0, 0]);
-  assert.equal(b.caule, 1); assert.equal(b.abertura, 1); assert.equal(b.murcha, 0);
+  assert.deepEqual([a.botao, a.abertura, a.murcha], [0, 0, 0]);
+  assert.equal(b.botao, 1); assert.equal(b.abertura, 1); assert.equal(b.murcha, 0);
   assert.ok(c.solta > 0 && c.solta < 1);
   assert.equal(d.murcha, 1);
   for (let k = 0; k <= 100; k++) for (const v of Object.values(estadoDaFlor(k / 100))) assert.ok(v >= 0 && v <= 1);

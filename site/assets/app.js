@@ -1,7 +1,7 @@
 import { ALVO, JUNTOS_DESDE, dprEfetivo, priorizarUnicas, fracao, curva, ordem, embaralhar, encaixadas, partes, empacotar, linhasBloco } from "./core.js";
 import { PALETAS, ESCALA_NUVEM, misturar, planejarNuvens, posicao, desenharNuvem, desenharSombra, desenharChuva } from "./nuvens.js";
 import { fracaoSol, curvaDoSol, velocidadeGiro, planejarSol, faseDisco, posicaoDisco, anguloDaPalavra, letrasNoArco, angulo } from "./sol.js";
-import { VOCE_SAI, FLORES_FIM, fracaoFlores, quantasAtivas, estadoDaFlor, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
+import { VOCE_SAI, FLORES_FIM, fracaoFlores, crescimentoDoCaule, estadoDaFlor, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
 import { ATUALIZAR_MS, neutro, nuvensParaCobertura, nuvensComChuva, fatorVento, lerSimulado, carregarTempo, buscarTempo, lerBruto, normalizarTempo, URL_TEMPO } from "./tempo.js";
 
 const SEED_PALAVRAS = 4;   // ordem das palavras ao longo da forma
@@ -318,23 +318,27 @@ function desenharFlores(n, t, tp, dt) {
   ultimoFlores = t;
   fctx.clearRect(0, 0, W, H);
   if (f <= 0 || !palFlores) return;
-  const seg = t / 1000, ativas = quantasAtivas(jardim.length, f);
+  const seg = t / 1000;
   const estados = [];
   jardim.forEach((fl, i) => {
-    if (fl.rank >= ativas) return;
+    const cresce = crescimentoDoCaule(f, fl.rank, jardim.length); // o caule cresce ao longo dos dias e fica
+    if (cresce <= 0) return;
     let est = ESTADO_FINAL, ciclo = 0;
     if (!reduzido) {
-      if (fDesde[i] === null) fDesde[i] = tp < 600 ? seg - fl.fase * fl.ciclo : seg; // já havia flor ao abrir: em qualquer fase
-      const x = (seg - fDesde[i]) / fl.ciclo;
-      ciclo = Math.floor(x);
-      est = estadoDaFlor(x - ciclo);
+      if (cresce < 0.98) fDesde[i] = null; // ainda crescendo: a cabeça só começa o ciclo quando o caule termina
+      else {
+        if (fDesde[i] === null) fDesde[i] = tp < 600 ? seg - fl.fase * fl.ciclo : seg; // já estava pronto ao abrir: em qualquer fase
+        const x = (seg - fDesde[i]) / fl.ciclo;
+        ciclo = Math.floor(x);
+        est = estadoDaFlor(x - ciclo);
+      }
     }
     fl.tipo0 ??= fl.tipo;
     fl.tipo = (fl.tipo0 + ciclo) % 3;
-    estados.push({ fl, est, ent: reduzido ? 1 : suave((tp - fl.entra * 1500) / 1500), cor: palFlores.cores[(fl.cor + ciclo) % palFlores.cores.length], sway: reduzido ? 0 : Math.sin(seg * 0.9 + fl.fase * 6.28) });
+    estados.push({ fl, cresce, est, ent: reduzido ? 1 : suave((tp - fl.entra * 1500) / 1500), cor: palFlores.cores[(fl.cor + ciclo) % palFlores.cores.length], sway: reduzido ? 0 : Math.sin(seg * 0.9 + fl.fase * 6.28) });
   });
-  for (const { fl, est, ent, sway } of estados) desenharCaule(fctx, fl, est, ent, sway, palFlores);
-  for (const { fl, est, ent, cor: c, sway } of estados) desenharCabeca(fctx, fl, est, ent, sway, seg, c, comLuzes && fl.rank < 40, OURO);
+  for (const { fl, cresce, ent, sway } of estados) desenharCaule(fctx, fl, cresce, ent, sway, palFlores);
+  for (const { fl, cresce, est, ent, cor: c, sway } of estados) desenharCabeca(fctx, fl, cresce, est, ent, sway, seg, c, comLuzes && fl.rank < 40, OURO);
   desenharGrama(fctx, grama, H, f, seg, reduzido ? 1 : suave(tp / 2500), palFlores, reduzido);
 }
 
