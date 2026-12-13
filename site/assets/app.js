@@ -1,7 +1,7 @@
 import { ALVO, JUNTOS_DESDE, dprEfetivo, priorizarUnicas, fracao, curva, ordem, embaralhar, encaixadas, partes, empacotar, linhasBloco } from "./core.js";
 import { PALETAS, ESCALA_NUVEM, misturar, planejarNuvens, posicao, desenharNuvem, desenharSombra, desenharChuva } from "./nuvens.js";
 import { fracaoSol, curvaDoSol, velocidadeGiro, planejarSol, faseDisco, posicaoDisco, anguloDaPalavra, letrasNoArco, angulo } from "./sol.js";
-import { VOCE_SAI, FLORES_FIM, fracaoFlores, crescimentoDoCaule, estadoDaFlor, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
+import { VOCE_SAI, FLORES_FIM, fracaoFlores, crescimentoDoCaule, estadoDaFlor, atrasoDeAbrir, BOTAO_FECHADO, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
 import { ATUALIZAR_MS, neutro, nuvensParaCobertura, nuvensComChuva, fatorVento, lerSimulado, carregarTempo, buscarTempo, lerBruto, normalizarTempo, URL_TEMPO } from "./tempo.js";
 
 const SEED_PALAVRAS = 4;   // ordem das palavras ao longo da forma
@@ -323,11 +323,15 @@ function desenharFlores(n, t, tp, dt) {
   jardim.forEach((fl, i) => {
     const cresce = crescimentoDoCaule(f, fl.rank, jardim.length); // o caule cresce ao longo dos dias e fica
     if (cresce <= 0) return;
-    let est = ESTADO_FINAL, ciclo = 0;
+    // As flores só abrem em 29/12 00h (FLORES_FIM): antes disso são botões fechados na ponta dos caules. Depois, abrem em
+    // onda da esquerda para a direita e cada cabeça passa a viver o seu ciclo (abre, solta uma pétala, murcha, renasce).
+    const idade = (n - FLORES_FIM - atrasoDeAbrir(fl, W)) / 1000; // s desde que esta flor começou a abrir (< 0: ainda fechada)
+    const abre = idade >= 0;
+    let est = abre ? ESTADO_FINAL : BOTAO_FECHADO, ciclo = 0;
     if (!reduzido) {
-      if (cresce < 0.98) fDesde[i] = null; // ainda crescendo: a cabeça só começa o ciclo quando o caule termina
+      if (cresce < 0.98 || !abre) fDesde[i] = null; // o ciclo só começa quando o caule terminou e chegou a hora de abrir
       else {
-        if (fDesde[i] === null) fDesde[i] = tp < 600 ? seg - fl.fase * fl.ciclo : seg; // já estava pronto ao abrir: em qualquer fase
+        if (fDesde[i] === null) fDesde[i] = tp < 600 && idade > fl.ciclo * 0.8 ? seg - fl.fase * fl.ciclo : seg - 0.2 * fl.ciclo - idade; // aberta há tempo: qualquer fase; senão, começa a abrir
         const x = (seg - fDesde[i]) / fl.ciclo;
         ciclo = Math.floor(x);
         est = estadoDaFlor(x - ciclo);

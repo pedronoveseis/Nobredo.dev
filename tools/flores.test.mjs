@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, crescimentoDoCaule, NASCE_ATE, DURACAO_CAULE, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
+import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, crescimentoDoCaule, NASCE_ATE, DURACAO_CAULE, BOTAO_FECHADO, ABRE_ONDA_MS, ABRE_ESPALHA_MS, atrasoDeAbrir, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
 
 test("datas: o VOCE sai antes das flores, e a tela cheia é em 29/12 00h (-03:00)", () => {
   assert.ok(VOCE_SAI < FLORES_INICIO && FLORES_INICIO < FLORES_FIM);
@@ -16,7 +16,7 @@ test("fracaoFlores: 0 antes, 1 em 29/12, cresce sem parar", () => {
 });
 
 test("crescimentoDoCaule: 0 no começo, 1 antes de 29/12, só sobe e devagar (dias), cada caule na sua hora", () => {
-  assert.ok(NASCE_ATE + DURACAO_CAULE < 1); // o último caule termina antes de f = 1
+  assert.ok(NASCE_ATE + DURACAO_CAULE <= 1); // o último caule termina em f = 1 (29/12 00h)
   for (const rank of [0, 40, 99]) {
     assert.equal(crescimentoDoCaule(0, rank, 100) === 0 || rank === 0, true);
     assert.equal(crescimentoDoCaule(1, rank, 100), 1);
@@ -30,6 +30,14 @@ test("crescimentoDoCaule: 0 no começo, 1 antes de 29/12, só sobe e devagar (di
   assert.ok(brotados(0.04) <= 8);
   assert.ok(brotados(0.5) > 40 && brotados(0.5) < 70);
   assert.equal(brotados(0.99), 100);
+});
+
+test("abrir: botões fechados até 29/12 00h e depois uma onda da esquerda para a direita", () => {
+  assert.equal(BOTAO_FECHADO.abertura, 0);
+  const W = 1000, esq = { x: 0, fase: 0 }, dir = { x: 1000, fase: 0.99 };
+  assert.equal(atrasoDeAbrir(esq, W), 0);
+  assert.ok(atrasoDeAbrir(dir, W) > atrasoDeAbrir(esq, W) && atrasoDeAbrir(dir, W) <= ABRE_ONDA_MS + ABRE_ESPALHA_MS);
+  assert.ok(atrasoDeAbrir({ x: 300, fase: 0.5 }, W) < atrasoDeAbrir({ x: 700, fase: 0.5 }, W));
 });
 
 test("estadoDaFlor: botão surge, abre, solta a pétala, murcha; tudo em 0..1", () => {

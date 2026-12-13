@@ -16,9 +16,9 @@ export const suave = (v) => { const p = clamp(v, 0, 1); return p * p * (3 - 2 * 
 export const fracaoFlores = (n) => clamp((n - FLORES_INICIO) / (FLORES_FIM - FLORES_INICIO), 0, 1);
 
 // Crescimento (0..1) do caule do lugar de ordem `rank` (de `total`) com a fração `f`: cada caule começa a brotar numa hora
-// diferente e leva ~2,5 dias para chegar ao tamanho final (a fração 0,15 do caminho). Os últimos terminam antes de f = 1,
-// então em 29/12 00h todos já estão altos. Sobe devagar, um pouco todo dia.
-export const NASCE_ATE = 0.82, DURACAO_CAULE = 0.15;
+// diferente e leva ~2,5 dias para chegar ao tamanho final (a fração 0,15 do caminho). Os últimos terminam em f = 1
+// (29/12 00h), quando as flores abrem. Sobe devagar, um pouco todo dia.
+export const NASCE_ATE = 0.85, DURACAO_CAULE = 0.15;
 export function crescimentoDoCaule(f, rank, total) {
   const nasce = (rank / Math.max(1, total)) * NASCE_ATE;
   return suave(rampa(f, nasce, nasce + DURACAO_CAULE));
@@ -34,6 +34,10 @@ export function estadoDaFlor(u) {
     murcha: suave(rampa(u, 0.84, 0.97)),
   };
 }
+// Até 29/12 00h as flores ficam fechadas (botões na ponta dos caules); só abrem em FLORES_FIM, em onda da esquerda para a direita.
+export const BOTAO_FECHADO = { botao: 1, abertura: 0, solta: 0, murcha: 0 };
+export const ABRE_ONDA_MS = 40_000, ABRE_ESPALHA_MS = 8_000; // a onda cruza a tela em 40 s; cada flor se atrasa até mais 8 s
+export const atrasoDeAbrir = (fl, W) => (fl.x / Math.max(1, W)) * ABRE_ONDA_MS + fl.fase * ABRE_ESPALHA_MS;
 export const ESTADO_FINAL = { botao: 1, abertura: 1, solta: 0, murcha: 0 }; // movimento reduzido: flor aberta, parada
 
 // Cores. Chapadas: a "sombra" é a mesma cor misturada ao fundo, só para separar as pétalas.
