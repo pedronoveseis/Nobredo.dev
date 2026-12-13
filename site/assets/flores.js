@@ -8,15 +8,21 @@ export const VOCE_SAI = Date.parse("2026-12-12T00:00:00-03:00");
 export const FLORES_INICIO = VOCE_SAI + 10_000;
 export const FLORES_FIM = Date.parse("2026-12-29T00:00:00-03:00");
 
+// Primeiro só a grama cresce (desde FLORES_INICIO); os caules só começam em CAULES_INICIO e terminam em FLORES_FIM.
+export const CAULES_INICIO = Date.parse("2026-12-20T00:00:00-03:00");
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rampa = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
 export const suave = (v) => { const p = clamp(v, 0, 1); return p * p * (3 - 2 * p); };
 
+// Quanto do caminho dos caules já passou (0 antes de CAULES_INICIO, 1 em FLORES_FIM).
+export const fracaoCaules = (n) => clamp((n - CAULES_INICIO) / (FLORES_FIM - CAULES_INICIO), 0, 1);
+
 // Quanto do caminho até a tela cheia já passou (0 antes de FLORES_INICIO, 1 em FLORES_FIM).
 export const fracaoFlores = (n) => clamp((n - FLORES_INICIO) / (FLORES_FIM - FLORES_INICIO), 0, 1);
 
-// Crescimento (0..1) do caule do lugar de ordem `rank` (de `total`) com a fração `f`: cada caule começa a brotar numa hora
-// diferente e leva ~2,5 dias para chegar ao tamanho final (a fração 0,15 do caminho). Os últimos terminam em f = 1
+// Crescimento (0..1) do caule do lugar de ordem `rank` (de `total`) com a fração `f` do caminho dos caules (fracaoCaules): cada caule começa a brotar numa hora
+// diferente e leva ~1,4 dia para chegar ao tamanho final (a fração 0,15 dos 9 dias de 20/12 a 29/12). Os últimos terminam em f = 1
 // (29/12 00h), quando as flores abrem. Sobe devagar, um pouco todo dia.
 export const NASCE_ATE = 0.85, DURACAO_CAULE = 0.15;
 export function crescimentoDoCaule(f, rank, total) {

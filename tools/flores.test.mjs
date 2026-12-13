@@ -1,10 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, crescimentoDoCaule, NASCE_ATE, DURACAO_CAULE, BOTAO_FECHADO, ABRE_ONDA_MS, ABRE_ESPALHA_MS, atrasoDeAbrir, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
+import { VOCE_SAI, FLORES_INICIO, FLORES_FIM, fracaoFlores, fracaoCaules, CAULES_INICIO, crescimentoDoCaule, NASCE_ATE, DURACAO_CAULE, BOTAO_FECHADO, ABRE_ONDA_MS, ABRE_ESPALHA_MS, atrasoDeAbrir, estadoDaFlor, planejarJardim, planejarGrama, pontosDoCaule, paletaDeFlores, misturaHex } from "../site/assets/flores.js";
 
 test("datas: o VOCE sai antes das flores, e a tela cheia é em 29/12 00h (-03:00)", () => {
   assert.ok(VOCE_SAI < FLORES_INICIO && FLORES_INICIO < FLORES_FIM);
   assert.equal(FLORES_FIM, Date.parse("2026-12-29T00:00:00-03:00"));
+});
+
+test("fracaoCaules: nenhum caule antes de 20/12, todos prontos em 29/12 00h", () => {
+  assert.equal(CAULES_INICIO, Date.parse("2026-12-20T00:00:00-03:00"));
+  assert.equal(fracaoCaules(CAULES_INICIO - 1), 0);
+  assert.equal(fracaoCaules(FLORES_FIM), 1);
+  assert.ok(fracaoCaules(Date.parse("2026-12-24T12:00:00-03:00")) > 0.4 && fracaoCaules(Date.parse("2026-12-24T12:00:00-03:00")) < 0.6);
 });
 
 test("fracaoFlores: 0 antes, 1 em 29/12, cresce sem parar", () => {

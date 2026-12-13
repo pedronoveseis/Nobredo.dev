@@ -1,7 +1,7 @@
 import { ALVO, JUNTOS_DESDE, dprEfetivo, priorizarUnicas, fracao, curva, ordem, embaralhar, encaixadas, partes, empacotar, linhasBloco } from "./core.js";
 import { PALETAS, ESCALA_NUVEM, misturar, planejarNuvens, posicao, desenharNuvem, desenharSombra, desenharChuva } from "./nuvens.js";
 import { fracaoSol, curvaDoSol, velocidadeGiro, planejarSol, faseDisco, posicaoDisco, anguloDaPalavra, letrasNoArco, angulo } from "./sol.js";
-import { VOCE_SAI, FLORES_FIM, fracaoFlores, crescimentoDoCaule, estadoDaFlor, atrasoDeAbrir, BOTAO_FECHADO, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
+import { VOCE_SAI, FLORES_FIM, fracaoFlores, fracaoCaules, crescimentoDoCaule, estadoDaFlor, atrasoDeAbrir, BOTAO_FECHADO, ESTADO_FINAL, paletaDeFlores, planejarJardim, planejarGrama, desenharCaule, desenharCabeca, desenharGrama } from "./flores.js";
 import { ATUALIZAR_MS, neutro, nuvensParaCobertura, nuvensComChuva, fatorVento, lerSimulado, carregarTempo, buscarTempo, lerBruto, normalizarTempo, URL_TEMPO } from "./tempo.js";
 
 const SEED_PALAVRAS = 4;   // ordem das palavras ao longo da forma
@@ -321,7 +321,7 @@ function desenharFlores(n, t, tp, dt) {
   const seg = t / 1000;
   const estados = [];
   jardim.forEach((fl, i) => {
-    const cresce = crescimentoDoCaule(f, fl.rank, jardim.length); // o caule cresce ao longo dos dias e fica
+    const cresce = crescimentoDoCaule(fracaoCaules(n), fl.rank, jardim.length); // caules só de 20/12 a 29/12; crescem aos poucos e ficam
     if (cresce <= 0) return;
     // As flores só abrem em 29/12 00h (FLORES_FIM): antes disso são botões fechados na ponta dos caules. Depois, abrem em
     // onda da esquerda para a direita e cada cabeça passa a viver o seu ciclo (abre, solta uma pétala, murcha, renasce).
